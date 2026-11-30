@@ -190,6 +190,51 @@ mmf-head { display: none; }</style><link data-module="order-list" rel="styleshee
       .resize-triggers, .resize-triggers > div, .contract-trigger:before { content: ""; display: block; position: absolute; top: 0; left: 0; height: 100%; width: 100%; overflow: hidden; z-index: -1 }
       .resize-triggers > div { background: #eee; overflow: auto; }
       .contract-trigger:before { width: 200%; height: 200%; }</style><link integrity="" data-module="order-remote-in-monorepo_InstantCancellationBanner" rel="stylesheet" type="text/css" href="https://deo.shopeesz.com/shopee/shopee-seller-live-sg/mmf_portal_seller_root_dir/static/remote-component/order-remote-in-monorepo/InstantCancellationBanner/style.79afa3eac914715a46a7.css"><link integrity="" data-module="finance-remote_MassUploadInvoice" rel="stylesheet" type="text/css" href="https://deo.shopeesz.com/shopee/shopee-seller-live-sg/mmf_portal_seller_root_dir/static/remote-component/finance-remote/MassUploadInvoice/style.0f83db1ab63672a7ee4d.css"><link href="https://deo.shopeesz.com/shopee/shopee-seller-live-sg/mmf_portal_seller_root_dir/static/shopee-mmf/default/js/react-mmf-entry.734601d91fa36bf0.js" rel="prefetch" as="script"><link href="https://deo.shopeesz.com/shopee/shopee-seller-live-sg/mmf_portal_seller_root_dir/static/shopee-mmf/default/js/react18-mmf-entry.877ccec8475d5b9a.js" rel="prefetch" as="script">
+
+<style id="cnsc-filter-line-fix">
+/* extract/snapshot often leaves zero-width eds-selector with borders = stray vertical lines */
+.order-list-search-and-filter .eds-selector[style*="width: 0"],
+.order-list-search-and-filter .eds-selector.clearable:not(.eds-selector--label) {
+  /* keep normal visible ones; kill collapsed ghosts */
+}
+.eds-selector {
+  box-sizing: border-box;
+}
+/* collapsed bordered controls render as 1px vertical lines — hide them */
+.eds-selector.clearable.eds-selector--normal.active-clearable:not(.eds-selector--label) {
+  min-width: 0;
+}
+/* if a selector has no usable width in layout, don't paint borders */
+.order-search-container .eds-selector:empty,
+.filters-container .eds-selector:not(.eds-selector--label):not(:has(.eds-selector__label--text)):not(:has(.eds-selector__value)) {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+/* logistics / labeled selects should look like complete inputs */
+.eds-selector.eds-selector--label {
+  border: 1px solid #e5e5e5 !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  overflow: hidden;
+}
+/* remove leftover divider pseudo lines in search filter row */
+.order-list-search-and-filter .eds-form-item__content::before,
+.order-list-search-and-filter .eds-form-item__content::after,
+.filters-container .eds-form-item__content::before,
+.filters-container .eds-form-item__content::after {
+  display: none !important;
+  content: none !important;
+  border: none !important;
+  width: 0 !important;
+}
+</style>
+
 <style id="cnsc-orders-layout-fix">
 html, body {
   width: 100% !important;
@@ -224,6 +269,36 @@ html, body {
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",force); else force();
   setTimeout(force,0); setTimeout(force,300); setTimeout(force,1000);
+})();
+</script>
+
+
+<script id="cnsc-filter-line-runtime">
+(function(){
+  function clean(){
+    try{
+      document.querySelectorAll('.eds-selector, .eds-input, .eds-select').forEach(function(el){
+        var r = el.getBoundingClientRect();
+        if(r.height >= 20 && r.width > 0 && r.width <= 2.5){
+          el.style.border = 'none';
+          el.style.outline = 'none';
+          el.style.boxShadow = 'none';
+          el.style.width = '0';
+          el.style.minWidth = '0';
+          el.style.padding = '0';
+          el.style.margin = '0';
+          el.style.overflow = 'hidden';
+          el.style.opacity = '0';
+          el.setAttribute('aria-hidden','true');
+        }
+      });
+    }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', clean);
+  else clean();
+  setTimeout(clean, 0);
+  setTimeout(clean, 300);
+  setTimeout(clean, 1000);
 })();
 </script>
 

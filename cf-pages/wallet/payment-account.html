@@ -26,6 +26,61 @@
   body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:24px;color:#333}
   a{color:#EE4D2D}
 </style>
+
+<script id="cnsc-force-shop-name-early">
+(function () {
+  var SHOP = "青羊区星氧百货店";
+  function force() {
+    try {
+      document.querySelectorAll(".account-name, .menu-account-name, #wallet-account-name").forEach(function (el) {
+        if (el) el.textContent = SHOP;
+      });
+      document.querySelectorAll(".merchant-name span, .menu-merchant-name span, #wallet-shop-name").forEach(function (el) {
+        if (el) el.textContent = SHOP;
+      });
+      document.querySelectorAll(".account, .topbar .account").forEach(function (el) {
+        if (!el) return;
+        var txt = (el.textContent || "").trim();
+        if (/windsign|眉山|东坡|星楚/.test(txt) || (txt && txt.indexOf(SHOP) < 0 && /百货店|▾|▼/.test(txt))) {
+          var arrow = el.querySelector("span");
+          el.textContent = "";
+          el.appendChild(document.createTextNode(SHOP + " "));
+          if (arrow) el.appendChild(arrow);
+          else {
+            var s = document.createElement("span");
+            s.setAttribute("aria-hidden", "true");
+            s.textContent = "▾";
+            el.appendChild(s);
+          }
+        }
+      });
+      var root = document.body || document.documentElement;
+      if (!root) return;
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var node;
+      while ((node = walker.nextNode())) {
+        var t = node.nodeValue || "";
+        if (!t) continue;
+        if (t.indexOf("windsign") >= 0 || /眉山|东坡区|星楚/.test(t)) {
+          node.nodeValue = t
+            .split("windsign:main").join(SHOP)
+            .replace(/windsign:[A-Za-z0-9_-]+/g, SHOP)
+            .replace(/眉山市东坡区[\u4e00-\u9fff]{0,8}百货店/g, SHOP);
+        }
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", force);
+  else force();
+  setTimeout(force, 0);
+  setTimeout(force, 200);
+  setTimeout(force, 800);
+  setTimeout(force, 2000);
+  var n = 0;
+  var iv = setInterval(function () { force(); if (++n > 15) clearInterval(iv); }, 500);
+})();
+</script>
+
 </head>
 <body>
   <p>正在进入原卖家中心收款账户…</p>

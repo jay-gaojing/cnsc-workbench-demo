@@ -1295,8 +1295,9 @@ html, body {
   top: 56px;
   z-index: 10;
   background: #fff;
-  padding: 12px 24px;
-  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  padding: 8px 24px;
+  box-shadow: none;
+  border-bottom: 1px solid #efefef;
 }
 .shop-switcher-container .shop-switcher,
 .shop-switcher-container .popper,
@@ -1324,32 +1325,35 @@ html, body {
 .page-content-wrapper {
   min-width: 0 !important;
   margin-left: 0 !important;
-  padding: 16px 24px 32px !important;
+  padding: 16px 0 32px !important;
   box-sizing: border-box;
 }
 .order-detail.container {
   width: 1232px !important;
   max-width: 1232px !important;
-  margin: 16px auto 32px !important;
+  margin: 0 auto 32px !important;
   box-sizing: border-box;
   padding: 0 !important;
 }
 .order-detail .eds-row.with-history,
 .order-detail > .eds-row {
   display: flex !important;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: flex-start !important;
   gap: 16px;
 }
 .order-detail .eds-col-18 {
-  flex: 1 1 0% !important;
-  max-width: calc(75% - 8px) !important;
+  flex: 1 1 auto !important;
+  max-width: none !important;
   width: auto !important;
 }
 .order-detail .eds-col-6.od-history,
 .order-detail .od-history {
-  flex: 0 0 296px !important;
-  max-width: 296px !important;
-  width: 296px !important;
+  flex: 0 0 312px !important;
+  max-width: 312px !important;
+  width: 312px !important;
+  height: auto !important;
+  align-self: flex-start !important;
 }
 /* extract-v3 often loses icon sizing rules */
 .order-detail .eds-icon,

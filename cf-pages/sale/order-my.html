@@ -234,16 +234,16 @@ html, body {
   var ACCOUNT = "windsign:main";
   var SHOP = "青羊区星氧百货店";
   var PAGE_MAP = {
-    "越南": "/sale/order.html",
-    "马来西亚": "/sale/order-my.html",
-    "台湾虾皮": "/sale/order.html",
-    "泰国": "/sale/order-my.html",
-    "新加坡": "/sale/order-my.html",
-    "菲律宾": "/sale/order.html",
-    "巴西": "/sale/order.html",
-    "墨西哥": "/sale/order-my.html",
-    "智利": "/sale/order.html",
-    "阿根廷": "/sale/order-my.html"
+    "越南": "/sale/order",
+    "马来西亚": "/sale/order-my",
+    "台湾虾皮": "/sale/order",
+    "泰国": "/sale/order-my",
+    "新加坡": "/sale/order-my",
+    "菲律宾": "/sale/order",
+    "巴西": "/sale/order",
+    "墨西哥": "/sale/order-my",
+    "智利": "/sale/order",
+    "阿根廷": "/sale/order-my"
   };
   function forceHeader() {
     try {
@@ -271,8 +271,9 @@ html, body {
       if (isCountryTab(node)) {
         var name = textOf(node);
         var dest = PAGE_MAP[name];
-        var path = location.pathname || "";
-        if (dest && path.indexOf(dest) < 0 && !(dest === "/sale/order.html" && /\/sale\/order\.html?$/.test(path) && path.indexOf("order-my") < 0)) {
+        var path = (location.pathname || "").replace(/\.html?$/i, "");
+        var norm = function (p) { return (p || "").replace(/\.html?$/i, "").replace(/\/$/, ""); };
+        if (dest && norm(path) !== norm(dest)) {
           e.preventDefault();
           e.stopPropagation();
           location.href = dest;

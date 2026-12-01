@@ -210,7 +210,6 @@ html, body {
   box-sizing: border-box;
 }
 .header-bar, .shopee-header-bar { width: 100% !important; }
-/* country/shop tabs should look clickable */
 .item, .shop-item-wrapper, [class*="shop-item"] { cursor: pointer; }
 </style>
 <script id="cnsc-force-shop-name-early">
@@ -234,17 +233,18 @@ html, body {
   var ACCOUNT = "windsign:main";
   var SHOP = "青羊区星氧百货店";
   var PAGE_MAP = {
-    "越南": "/sale/order",
+    "阿根廷": "/sale/order-ar",
+    "新加坡": "/sale/order-sg",
+    "台湾虾皮": "/sale/order-tw",
+    "泰国": "/sale/order-th",
     "马来西亚": "/sale/order-my",
-    "台湾虾皮": "/sale/order",
-    "泰国": "/sale/order-my",
-    "新加坡": "/sale/order-my",
-    "菲律宾": "/sale/order",
-    "巴西": "/sale/order",
-    "墨西哥": "/sale/order-my",
-    "智利": "/sale/order",
-    "阿根廷": "/sale/order-my"
+    "越南": "/sale/order",
+    "菲律宾": "/sale/order-ph",
+    "巴西": "/sale/order-br",
+    "墨西哥": "/sale/order-mx",
+    "智利": "/sale/order-cl",
   };
+  var CURRENT = "马来西亚";
   function forceHeader() {
     try {
       document.querySelectorAll(".account-name, .menu-account-name, #wallet-account-name").forEach(function (el) {
@@ -265,7 +265,6 @@ html, body {
   function onClick(e) {
     var el = e.target && e.target.closest ? e.target.closest("div,span,a,button,li") : null;
     if (!el) return;
-    // country tab
     var node = el;
     for (var i = 0; i < 4 && node; i++) {
       if (isCountryTab(node)) {
@@ -282,7 +281,6 @@ html, body {
       }
       node = node.parentElement;
     }
-    // shop chip: keep on same page but mark active visually
     var chip = el.closest ? el.closest(".shop-item-wrapper, [class*='shop-item']") : null;
     if (chip) {
       e.preventDefault();
@@ -295,23 +293,13 @@ html, body {
       chip.classList.add("active");
       chip.style.outline = "1px solid #ee4d2d";
       var label = textOf(chip).split(" ")[0];
-      var cur = document.querySelector(".shop-select, [class*='current'], [class*='shop-select']");
-      // update 当前店铺 text if present
       var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
       var n;
       while ((n = walker.nextNode())) {
         var v = n.nodeValue || "";
         if (/当前店铺/.test(v)) continue;
-        if (/越南\s*\/\s*notrace|马来西亚\s*\/\s*notrace|新加坡\s*\/\s*notrace|泰国\s*\/\s*notrace|菲律宾\s*\/\s*notrace|巴西\s*\/\s*notrace|墨西哥\s*\/\s*notrace|智利\s*\/\s*notrace|阿根廷\s*\/\s*notrace|台湾/.test(v) && v.indexOf("/") >= 0) {
-          var country = location.pathname.indexOf("order-my") >= 0 ? "马来西亚" : "越南";
-          // derive country from chip suffix
-          if (/\.vn\b/i.test(label)) country = "越南";
-          else if (/\.my\b/i.test(label)) country = "马来西亚";
-          else if (/\.th\b/i.test(label)) country = "泰国";
-          else if (/\.sg\b/i.test(label)) country = "新加坡";
-          else if (/\.ph\b/i.test(label)) country = "菲律宾";
-          else if (/\.br\b/i.test(label)) country = "巴西";
-          n.nodeValue = country + " / " + label;
+        if (/\/\s*notrace|台湾虾皮|越南|马来西亚|新加坡|泰国|菲律宾|巴西|墨西哥|智利|阿根廷/.test(v) && v.indexOf("/") >= 0) {
+          n.nodeValue = CURRENT + " / " + label;
           break;
         }
       }

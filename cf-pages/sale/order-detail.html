@@ -1012,11 +1012,33 @@ html, body {
     var m = t && t.match(SN_RE);
     return m ? m[1] : "";
   }
+  function currentShopLabel() {
+    var el = document.querySelector(".shop-name-text");
+    var t = textOf(el);
+    if (t && t.indexOf("/") >= 0) return t;
+    try {
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      var n;
+      while ((n = walker.nextNode())) {
+        var v = (n.nodeValue || "").replace(/\s+/g, " ").trim();
+        if (/当前店铺/.test(v)) continue;
+        if (/\/\s*notrace|台湾虾皮|越南|马来西亚|新加坡|泰国|菲律宾|巴西|墨西哥|智利|阿根廷/.test(v) && v.indexOf("/") >= 0) {
+          return v;
+        }
+      }
+    } catch (e) {}
+    return "";
+  }
   function goDetail(sn) {
     if (!sn) {
       console.warn("[cnsc] missing order sn for detail");
       return;
     }
+    try {
+      var shop = currentShopLabel();
+      if (shop) sessionStorage.setItem("cnsc_current_shop", shop);
+      sessionStorage.setItem("cnsc_list_path", (location.pathname || "").replace(/\.html?$/i, "") || "/sale/order");
+    } catch (e) {}
     location.href = DETAIL + "?sn=" + encodeURIComponent(sn);
   }
   document.addEventListener("click", function (e) {
@@ -1101,6 +1123,25 @@ html, body {
     if (!o || !o.sn) return;
     document.title = "订单详情 - " + o.sn + " - Shopee 卖家中心";
     var root = document.querySelector(".order-detail") || document;
+    // current shop strip: must follow list-site, not hardcoded PH
+    var shopLabel = o.shop || "";
+    try {
+      if (!shopLabel) shopLabel = sessionStorage.getItem("cnsc_current_shop") || "";
+    } catch (e) {}
+    if (shopLabel) {
+      qsa(".shop-name-text").forEach(function (el) { textSet(el, shopLabel); });
+    }
+    var listPath = o.list || "";
+    try {
+      if (!listPath) listPath = sessionStorage.getItem("cnsc_list_path") || "";
+    } catch (e) {}
+    if (listPath) {
+      qsa('a.breadcrumb-name').forEach(function (a) {
+        if ((a.textContent || "").replace(/\s+/g, "") === "我的订单") {
+          a.setAttribute("href", listPath);
+        }
+      });
+    }
     // order SN everywhere in detail
     qsa(".body, .order-sn, .card-title, .section", root).forEach(function (el) {
       replaceSnText(el, o.sn);

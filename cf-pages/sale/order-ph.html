@@ -364,11 +364,33 @@ html, body {
     var m = t && t.match(SN_RE);
     return m ? m[1] : "";
   }
+  function currentShopLabel() {
+    var el = document.querySelector(".shop-name-text");
+    var t = textOf(el);
+    if (t && t.indexOf("/") >= 0) return t;
+    try {
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      var n;
+      while ((n = walker.nextNode())) {
+        var v = (n.nodeValue || "").replace(/\s+/g, " ").trim();
+        if (/当前店铺/.test(v)) continue;
+        if (/\/\s*notrace|台湾虾皮|越南|马来西亚|新加坡|泰国|菲律宾|巴西|墨西哥|智利|阿根廷/.test(v) && v.indexOf("/") >= 0) {
+          return v;
+        }
+      }
+    } catch (e) {}
+    return "";
+  }
   function goDetail(sn) {
     if (!sn) {
       console.warn("[cnsc] missing order sn for detail");
       return;
     }
+    try {
+      var shop = currentShopLabel();
+      if (shop) sessionStorage.setItem("cnsc_current_shop", shop);
+      sessionStorage.setItem("cnsc_list_path", (location.pathname || "").replace(/\.html?$/i, "") || "/sale/order");
+    } catch (e) {}
     location.href = DETAIL + "?sn=" + encodeURIComponent(sn);
   }
   document.addEventListener("click", function (e) {

@@ -1122,11 +1122,33 @@ html, body {
     qsa(".product-name, .item-name, .name-info .name, .eds-table .product-name, .product-payment-wrapper .name", root).forEach(function (el) {
       if (o.item) textSet(el, o.item);
     });
+    // list-card style desc
     qsa(".item-description, .variation, .sku-name, .product-sku, .eds-table .meta", root).forEach(function (el) {
       if (o.item_desc) textSet(el, o.item_desc);
     });
+    // detail payment table: .product-meta > div (规格 / 规格货号) — no class names
+    qsa(".product-meta", root).forEach(function (meta) {
+      var lines = Array.prototype.slice.call(meta.children || []);
+      if (!lines.length) return;
+      var desc = o.item_desc || "";
+      var spec = desc;
+      if (spec && spec.indexOf("规格") !== 0) spec = "规格: " + spec;
+      if (spec) textSet(lines[0], spec.replace(/\u00a0/g, " "));
+      if (lines[1]) {
+        if (o.sku) {
+          textSet(lines[1], (String(o.sku).indexOf("规格货号") === 0 ? o.sku : ("规格货号: " + o.sku)));
+          lines[1].style.display = "";
+        } else {
+          // no sku in catalog — hide leftover extract 规格货号 (e.g. 海贼王)
+          lines[1].style.display = "none";
+        }
+      }
+    });
     if (o.image) {
-      qsa("img.item-image, .item-image, .image-combine .image, .image-item-1, .product-image img, .eds-table img", root).forEach(function (el) {
+      qsa(
+        "img.item-image, .item-image, .image-combine .image, .image-item-1, .product-image, .product-image img, .eds-table img",
+        root
+      ).forEach(function (el) {
         if (el.tagName === "IMG") {
           el.setAttribute("src", o.image);
         } else if (el.style) {

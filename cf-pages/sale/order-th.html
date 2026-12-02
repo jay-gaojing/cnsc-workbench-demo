@@ -318,7 +318,7 @@ html, body {
   var ACCOUNT = "windsign:main";
   var SHOP = "青羊区星氧百货店";
   var DETAIL = "/sale/order-detail";
-  var LIST = "/sale/order";
+  var SN_RE = /\b(26\d{4}[A-Z0-9]{6,})\b/;
   function forceHeader() {
     try {
       document.querySelectorAll(".account-name, .menu-account-name").forEach(function (el) {
@@ -332,6 +332,20 @@ html, body {
   function textOf(el) {
     return ((el && el.textContent) || "").replace(/\s+/g, " ").trim();
   }
+  function findOrderSn(fromEl) {
+    if (!fromEl || !fromEl.closest) return "";
+    var card = fromEl.closest(
+      ".order-card, .order-list-card, [class*='order-card'], [data-testid='order-item-infos'], tr, .eds-row"
+    );
+    var scope = card || fromEl.parentElement || document;
+    var snEl = scope.querySelector ? scope.querySelector(".order-sn, [class*='order-sn']") : null;
+    var t = textOf(snEl) || textOf(scope);
+    var m = t && t.match(SN_RE);
+    return m ? m[1] : "";
+  }
+  function goDetail(sn) {
+    location.href = sn ? (DETAIL + "?sn=" + encodeURIComponent(sn)) : DETAIL;
+  }
   document.addEventListener("click", function (e) {
     var el = e.target && e.target.closest ? e.target.closest("a,button,span,div") : null;
     if (!el) return;
@@ -339,17 +353,21 @@ html, body {
     if (t === "查看详情" || (el.getAttribute && el.getAttribute("data-testid") === "action-button-1" && /查看详情/.test(textOf(el)))) {
       e.preventDefault();
       e.stopPropagation();
-      location.href = DETAIL;
+      goDetail(findOrderSn(el));
       return;
     }
-    // breadcrumb / sidebar my orders
     var a = el.closest ? el.closest("a") : null;
     if (a) {
       var href = a.getAttribute("href") || "";
-      if (/\/portal\/sale\/order\/\d+/.test(href) || /\/sale\/order\/\d+/.test(href)) {
+      if (/\/portal\/sale\/order\/\d+/.test(href) || /\/sale\/order\/\d+/.test(href) || /\/sale\/order-detail/.test(href)) {
         e.preventDefault();
         e.stopPropagation();
-        location.href = DETAIL;
+        var sn = "";
+        try {
+          var u = new URL(href, location.origin);
+          sn = u.searchParams.get("sn") || "";
+        } catch (err) {}
+        goDetail(sn || findOrderSn(a));
       }
     }
   }, true);

@@ -334,23 +334,52 @@ html, body {
   }
   function findOrderSn(fromEl) {
     if (!fromEl || !fromEl.closest) return "";
-    var card = fromEl.closest(
-      ".order-card, .order-list-card, [class*='order-card'], [data-testid='order-item-infos'], tr, .eds-row"
-    );
-    var scope = card || fromEl.parentElement || document;
-    var snEl = scope.querySelector ? scope.querySelector(".order-sn, [class*='order-sn']") : null;
-    var t = textOf(snEl) || textOf(scope);
+    var stamped = fromEl.closest("[data-order-sn]");
+    if (stamped) {
+      var ds0 = stamped.getAttribute("data-order-sn") || "";
+      if (ds0 && SN_RE.test(ds0)) return ds0;
+    }
+    // IMPORTANT: do NOT match .eds-row / .order-card-body — they sit under the SN header
+    var card = fromEl.closest(".order-card");
+    if (card && card.getAttribute) {
+      var ds = card.getAttribute("data-order-sn") || "";
+      if (ds && SN_RE.test(ds)) return ds;
+    }
+    var scope = card || fromEl;
+    var snEl = scope.querySelector ? scope.querySelector(".order-sn") : null;
+    var t = textOf(snEl);
+    if (!t && card) t = textOf(card);
+    // walk up a few parents as fallback
+    var cur = fromEl, guard = 0;
+    while (!t && cur && guard < 12) {
+      if (cur.getAttribute && cur.getAttribute("data-order-sn")) {
+        t = cur.getAttribute("data-order-sn");
+        break;
+      }
+      var local = cur.querySelector && cur.querySelector(".order-sn");
+      if (local) { t = textOf(local); break; }
+      cur = cur.parentElement;
+      guard++;
+    }
     var m = t && t.match(SN_RE);
     return m ? m[1] : "";
   }
   function goDetail(sn) {
-    location.href = sn ? (DETAIL + "?sn=" + encodeURIComponent(sn)) : DETAIL;
+    if (!sn) {
+      console.warn("[cnsc] missing order sn for detail");
+      return;
+    }
+    location.href = DETAIL + "?sn=" + encodeURIComponent(sn);
   }
   document.addEventListener("click", function (e) {
     var el = e.target && e.target.closest ? e.target.closest("a,button,span,div") : null;
     if (!el) return;
     var t = textOf(el);
-    if (t === "查看详情" || (el.getAttribute && el.getAttribute("data-testid") === "action-button-1" && /查看详情/.test(textOf(el)))) {
+    var isDetail =
+      t === "查看详情" ||
+      (el.getAttribute && el.getAttribute("data-testid") === "action-button-1" && /查看详情/.test(textOf(el))) ||
+      (el.closest && el.closest('[data-testid="action-button-1"]') && /查看详情/.test(textOf(el.closest('[data-testid="action-button-1"]'))));
+    if (isDetail) {
       e.preventDefault();
       e.stopPropagation();
       goDetail(findOrderSn(el));

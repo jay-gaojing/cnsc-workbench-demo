@@ -982,23 +982,52 @@ html, body {
   }
   function findOrderSn(fromEl) {
     if (!fromEl || !fromEl.closest) return "";
-    var card = fromEl.closest(
-      ".order-card, .order-list-card, [class*='order-card'], [data-testid='order-item-infos'], tr, .eds-row"
-    );
-    var scope = card || fromEl.parentElement || document;
-    var snEl = scope.querySelector ? scope.querySelector(".order-sn, [class*='order-sn']") : null;
-    var t = textOf(snEl) || textOf(scope);
+    var stamped = fromEl.closest("[data-order-sn]");
+    if (stamped) {
+      var ds0 = stamped.getAttribute("data-order-sn") || "";
+      if (ds0 && SN_RE.test(ds0)) return ds0;
+    }
+    // IMPORTANT: do NOT match .eds-row / .order-card-body — they sit under the SN header
+    var card = fromEl.closest(".order-card");
+    if (card && card.getAttribute) {
+      var ds = card.getAttribute("data-order-sn") || "";
+      if (ds && SN_RE.test(ds)) return ds;
+    }
+    var scope = card || fromEl;
+    var snEl = scope.querySelector ? scope.querySelector(".order-sn") : null;
+    var t = textOf(snEl);
+    if (!t && card) t = textOf(card);
+    // walk up a few parents as fallback
+    var cur = fromEl, guard = 0;
+    while (!t && cur && guard < 12) {
+      if (cur.getAttribute && cur.getAttribute("data-order-sn")) {
+        t = cur.getAttribute("data-order-sn");
+        break;
+      }
+      var local = cur.querySelector && cur.querySelector(".order-sn");
+      if (local) { t = textOf(local); break; }
+      cur = cur.parentElement;
+      guard++;
+    }
     var m = t && t.match(SN_RE);
     return m ? m[1] : "";
   }
   function goDetail(sn) {
-    location.href = sn ? (DETAIL + "?sn=" + encodeURIComponent(sn)) : DETAIL;
+    if (!sn) {
+      console.warn("[cnsc] missing order sn for detail");
+      return;
+    }
+    location.href = DETAIL + "?sn=" + encodeURIComponent(sn);
   }
   document.addEventListener("click", function (e) {
     var el = e.target && e.target.closest ? e.target.closest("a,button,span,div") : null;
     if (!el) return;
     var t = textOf(el);
-    if (t === "查看详情" || (el.getAttribute && el.getAttribute("data-testid") === "action-button-1" && /查看详情/.test(textOf(el)))) {
+    var isDetail =
+      t === "查看详情" ||
+      (el.getAttribute && el.getAttribute("data-testid") === "action-button-1" && /查看详情/.test(textOf(el))) ||
+      (el.closest && el.closest('[data-testid="action-button-1"]') && /查看详情/.test(textOf(el.closest('[data-testid="action-button-1"]'))));
+    if (isDetail) {
       e.preventDefault();
       e.stopPropagation();
       goDetail(findOrderSn(el));
@@ -1028,95 +1057,104 @@ html, body {
 
 <script id="cnsc-order-detail-apply">
 (function () {
-  function qs(sel, root) { return (root || document).querySelector(sel); }
+  var SN_RE = /\b(26\d{4}[A-Z0-9]{6,})\b/g;
   function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function textSet(el, v) {
     if (!el || v == null || v === "") return;
     el.textContent = v;
+  }
+  function replaceSnText(el, sn) {
+    if (!el || !sn) return;
+    var t = el.textContent || "";
+    if (!SN_RE.test(t) && t.indexOf("261130M9ERTPNR") < 0) return;
+    SN_RE.lastIndex = 0;
+    el.textContent = t.replace(SN_RE, sn).replace(/261130M9ERTPNR/g, sn);
   }
   function statusDesc(status) {
     var map = {
       "已出货": "订单正在运送给买家。",
       "已取消": "订单已取消。",
       "已完成": "订单已完成。",
+      "已送达": "订单已送达。",
       "已收到订单": "买家已下单，等待卖家处理。",
       "待出货": "请尽快安排出货。",
       "运送中": "订单正在运送给买家。"
     };
     return map[status] || "";
   }
+  function setMoney(el, money) {
+    if (!el || !money) return;
+    var icon = el.querySelector("i,svg,.eds-icon");
+    var replaced = false;
+    el.childNodes.forEach(function (n) {
+      if (n.nodeType === 3 && /\d/.test(n.nodeValue || "")) {
+        n.nodeValue = " " + money + " ";
+        replaced = true;
+      }
+    });
+    if (!replaced) {
+      el.textContent = money + " ";
+      if (icon) el.appendChild(icon);
+    }
+  }
   function applyOrder(o) {
     if (!o || !o.sn) return;
     document.title = "订单详情 - " + o.sn + " - Shopee 卖家中心";
-    // order number section body
-    qsa(".order-detail .section .body, .order-detail [data-testid='odp-label-order-sn'] .body").forEach(function (el) {
-      var t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/^26\d{4}[A-Z0-9]{6,}/.test(t) || t.indexOf("261130M9ERTPNR") >= 0) textSet(el, o.sn);
-    });
-    // any bare SN text nodes in detail left column headers
-    qsa(".order-detail .body").forEach(function (el) {
-      var t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (t === "261130M9ERTPNR") textSet(el, o.sn);
+    var root = document.querySelector(".order-detail") || document;
+    // order SN everywhere in detail
+    qsa(".body, .order-sn, .card-title, .section", root).forEach(function (el) {
+      replaceSnText(el, o.sn);
     });
     // buyer
-    qsa(".order-detail .username, .order-detail .buyer-username, .order-detail .user-view-item .username").forEach(function (el) {
-      textSet(el, o.buyer);
+    qsa(".username, .buyer-username, .user-view-item .username", root).forEach(function (el) {
+      if (o.buyer) textSet(el, o.buyer);
     });
-    // status
-    qsa(".order-detail .order-status-wrapper .name, .order-detail .order-status .name, .order-detail .inline .name").forEach(function (el, idx) {
-      if (idx === 0 && o.status) textSet(el, o.status);
-    });
+    // status title (first status name in status card)
+    var statusName = root.querySelector(".order-status-wrapper .name, .inline .order-status-wrapper .name, [data-testid='order-detail-status'] .name");
+    if (statusName && o.status) textSet(statusName, o.status);
     var desc = o.status_desc || statusDesc(o.status);
     if (desc) {
-      qsa(".order-detail .status-description, .order-detail .order-status-description-wrapper").forEach(function (el) {
+      qsa(".status-description, .order-status-description-wrapper", root).forEach(function (el) {
         textSet(el, desc);
       });
     }
-    // product name / sku
-    qsa(".order-detail .product-name, .order-detail .item-name, .order-detail .name-info .name").forEach(function (el) {
+    // product fields (payment table + shipping thumbs area)
+    qsa(".product-name, .item-name, .name-info .name, .eds-table .product-name, .product-payment-wrapper .name", root).forEach(function (el) {
       if (o.item) textSet(el, o.item);
     });
-    qsa(".order-detail .item-description, .order-detail .variation, .order-detail .sku-name").forEach(function (el) {
+    qsa(".item-description, .variation, .sku-name, .product-sku, .eds-table .meta", root).forEach(function (el) {
       if (o.item_desc) textSet(el, o.item_desc);
     });
-    // payment total on buyer paid / brief
-    if (o.total) {
-      qsa(".order-detail .buyer-payment .arrow, .order-detail .total-price").forEach(function (el) {
-        var t = (el.textContent || "").trim();
-        if (/[₱RM$S]|^\d/.test(t) || /806|569|1158/.test(t)) {
-          // keep chevron icon if present: replace leading money part
-          el.childNodes.forEach(function (n) {
-            if (n.nodeType === 3 && /\d/.test(n.nodeValue || "")) n.nodeValue = " " + o.total + " ";
-          });
-          if (![].some.call(el.childNodes, function (n) { return n.nodeType === 3; })) {
-            // fallback
-            var icon = el.querySelector("i,svg,.eds-icon");
-            el.textContent = o.total + " ";
-            if (icon) el.appendChild(icon);
-          }
+    if (o.image) {
+      qsa("img.item-image, .item-image, .image-combine .image, .image-item-1, .product-image img, .eds-table img", root).forEach(function (el) {
+        if (el.tagName === "IMG") {
+          el.setAttribute("src", o.image);
+        } else if (el.style) {
+          el.style.backgroundImage = 'url("' + o.image + '")';
         }
       });
     }
+    if (o.total) {
+      qsa(".buyer-payment .arrow, .total-price, .card-header .amount", root).forEach(function (el) {
+        setMoney(el, o.total);
+      });
+    }
+    // right history first status label if present
+    var hist = root.querySelector(".od-history .od-log .status, .od-history .status");
+    if (hist && o.status) textSet(hist, o.status);
     try { history.replaceState(null, "", "/sale/order-detail?sn=" + encodeURIComponent(o.sn)); } catch (e) {}
   }
   function run() {
     var params = new URLSearchParams(location.search || "");
     var sn = params.get("sn") || params.get("order_sn") || "";
     var cat = window.__CNSC_ORDER_CATALOG__ || {};
-    if (!sn) {
-      // keep extracted order as default
-      return;
-    }
-    var o = cat[sn];
-    if (!o) {
-      o = { sn: sn, buyer: "", item: "", item_desc: "", total: "", status: "", status_desc: "" };
-    }
+    if (!sn) return;
+    var o = cat[sn] || { sn: sn };
     applyOrder(o);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
   else run();
-  setTimeout(run, 50);
-  setTimeout(run, 300);
+  [0, 50, 200, 600, 1200].forEach(function (ms) { setTimeout(run, ms); });
 })();
 </script>
 

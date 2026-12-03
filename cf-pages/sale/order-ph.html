@@ -210,8 +210,73 @@ html, body {
 }
 .header-bar, .shopee-header-bar { width: 100% !important; }
 .item, .shop-item-wrapper, [class*="shop-item"] { cursor: pointer; }
-.eds-pager__page { cursor: pointer; }
-.eds-pager__button-prev, .eds-pager__button-next { cursor: pointer; }
+/* 页码必须横向排列（重绘 li 会丢掉 Vue scoped 样式） */
+.eds-pagination.order-list-table-pagination,
+.eds-pagination[data-testid="page-pagination"] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+}
+.eds-pagination .eds-pager,
+.eds-pagination .eds-pagination__part {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  vertical-align: middle;
+}
+.eds-pager__pages {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  list-style: none !important;
+  margin: 0 8px !important;
+  padding: 0 !important;
+  float: none !important;
+  height: 24px !important;
+  line-height: 24px !important;
+}
+.eds-pager__page {
+  display: inline-block !important;
+  float: none !important;
+  cursor: pointer;
+  height: 24px !important;
+  min-width: 16px !important;
+  margin: 0 8px 0 0 !important;
+  padding: 0 4px !important;
+  line-height: 24px !important;
+  text-align: center !important;
+  font-size: 14px !important;
+  color: #333 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+.eds-pager__page:last-child { margin-right: 0 !important; }
+.eds-pager__page.active {
+  font-weight: 600 !important;
+  color: #ee4d2d !important;
+}
+.eds-pager__page.eds-pager__dot {
+  cursor: default !important;
+  line-height: 16px !important;
+  color: #333 !important;
+  font-weight: 400 !important;
+}
+.eds-pager__page:not(.eds-pager__dot):not(.active):hover {
+  color: #ee4d2d !important;
+}
+.eds-pager__button-prev, .eds-pager__button-next {
+  cursor: pointer;
+  float: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  vertical-align: middle;
+}
 .eds-pager__button-prev.eds-button--disabled,
 .eds-pager__button-next.eds-button--disabled { cursor: not-allowed; }
 </style>
@@ -557,6 +622,17 @@ html, body {
     }
     return out;
   }
+  function liAttrPrefix(ul) {
+    var sample = ul && ul.querySelector("li");
+    if (!sample) return "";
+    var attrs = "";
+    Array.prototype.forEach.call(sample.attributes || [], function (a) {
+      if (!a || !a.name) return;
+      if (a.name === "class") return;
+      attrs += " " + a.name + '="' + String(a.value).replace(/"/g, "&quot;") + '"';
+    });
+    return attrs;
+  }
   function renderPager() {
     var root = pagerRoot();
     if (!root) return;
@@ -564,12 +640,20 @@ html, body {
     var next = root.querySelector(".eds-pager__button-next");
     var ul = root.querySelector(".eds-pager__pages");
     if (ul) {
+      var attr = liAttrPrefix(ul);
       var html = "";
       pageWindow(state.page, state.totalPages).forEach(function (x) {
         if (x === "...") {
-          html += '<li class="eds-pager__page eds-pager__dot">...</li>';
+          html += "<li" + attr + ' class="eds-pager__page eds-pager__dot">...</li>';
         } else {
-          html += '<li class="eds-pager__page' + (x === state.page ? " active" : "") + '">' + x + "</li>";
+          html +=
+            "<li" +
+            attr +
+            ' class="eds-pager__page' +
+            (x === state.page ? " active" : "") +
+            '">' +
+            x +
+            "</li>";
         }
       });
       ul.innerHTML = html;

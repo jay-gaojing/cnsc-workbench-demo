@@ -211,6 +211,10 @@ html, body {
 }
 .header-bar, .shopee-header-bar { width: 100% !important; }
 .item, .shop-item-wrapper, [class*="shop-item"] { cursor: pointer; }
+.eds-pager__page { cursor: pointer; }
+.eds-pager__button-prev, .eds-pager__button-next { cursor: pointer; }
+.eds-pager__button-prev.eds-button--disabled,
+.eds-pager__button-next.eds-button--disabled { cursor: not-allowed; }
 </style>
 <script id="cnsc-force-shop-name-early">
 (function(){
@@ -426,6 +430,225 @@ html, body {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", forceHeader);
   else forceHeader();
   [0, 200, 800].forEach(function (ms) { setTimeout(forceHeader, ms); });
+})();
+</script>
+
+<script src="/sale/order-catalog.js"></script>
+
+<script id="cnsc-order-pager">
+(function () {
+  var PAGE_SIZE = 40;
+  var state = { page: 1, total: 0, totalPages: 1, seed: [], pool: [] };
+
+  function textOf(el) {
+    return ((el && el.textContent) || "").replace(/\s+/g, " ").trim();
+  }
+  function normPath(p) {
+    return String(p || "").replace(/\.html?$/i, "").replace(/\/$/, "") || "/sale/order";
+  }
+  function listPath() {
+    return normPath(location.pathname);
+  }
+  function cards() {
+    return Array.prototype.slice.call(document.querySelectorAll('a.order-card[data-testid="order-item"]'));
+  }
+  function pagerRoot() {
+    return document.querySelector('.eds-pagination.order-list-table-pagination, [data-testid="page-pagination"]');
+  }
+  function readCard(card) {
+    var sn = card.getAttribute("data-order-sn") || "";
+    var snText = textOf(card.querySelector(".order-sn"));
+    var m = snText.match(/\b(26\d{4}[A-Z0-9]{6,})\b/);
+    if (!sn && m) sn = m[1];
+    var img = card.querySelector("img.item-image");
+    return {
+      sn: sn,
+      buyer: textOf(card.querySelector(".buyer-username")),
+      item: textOf(card.querySelector(".item-name")),
+      item_desc: textOf(card.querySelector(".item-description")),
+      total: textOf(card.querySelector(".total-price")),
+      status: textOf(card.querySelector(".order-status .status, .status-wrapper .status")),
+      status_desc: textOf(card.querySelector(".status-description")),
+      qty: textOf(card.querySelector(".item-amount")) || "x1",
+      image: img ? img.getAttribute("src") || "" : ""
+    };
+  }
+  function catalogPool() {
+    var cat = window.__CNSC_ORDER_CATALOG__ || {};
+    var path = listPath();
+    var all = Object.keys(cat).map(function (k) { return cat[k]; });
+    var matched = all.filter(function (it) {
+      return it && normPath(it.list) === path;
+    });
+    return matched.length ? matched : all;
+  }
+  function parseTotal(seedLen) {
+    var el = document.querySelector(".order-list-result-count");
+    var t = textOf(el);
+    var m = t && t.match(/(\d[\d,]*)\s*订单/);
+    if (m) return parseInt(m[1].replace(/,/g, ""), 10) || seedLen;
+    var pages = document.querySelectorAll(".eds-pager__page:not(.eds-pager__dot)");
+    var last = 0;
+    pages.forEach(function (li) {
+      var n = parseInt(textOf(li), 10);
+      if (n > last) last = n;
+    });
+    if (last > 0) return last * PAGE_SIZE;
+    return seedLen;
+  }
+  function setText(el, value) {
+    if (!el || value == null || value === "") return;
+    el.textContent = value;
+  }
+  function fillCard(card, item) {
+    if (!card || !item) return;
+    var sn = item.sn || "";
+    if (sn) {
+      card.setAttribute("data-order-sn", sn);
+      card.setAttribute("href", "/sale/order-detail?sn=" + encodeURIComponent(sn));
+    }
+    var snEl = card.querySelector(".order-sn");
+    if (snEl && sn) snEl.textContent = "订单编号 " + sn;
+    setText(card.querySelector(".buyer-username"), item.buyer);
+    setText(card.querySelector(".item-name"), item.item);
+    setText(card.querySelector(".item-description"), item.item_desc);
+    setText(card.querySelector(".total-price"), item.total);
+    setText(card.querySelector(".order-status .status, .status-wrapper .status"), item.status);
+    var desc = card.querySelector(".status-description");
+    if (desc) {
+      var span = desc.querySelector("span") || desc;
+      setText(span, item.status_desc || "");
+    }
+    setText(card.querySelector(".item-amount"), item.qty || "x1");
+    var img = card.querySelector("img.item-image");
+    if (img && item.image) img.setAttribute("src", item.image);
+  }
+  function itemsForPage(page) {
+    if (page === 1 && state.seed.length) {
+      return state.seed.slice(0, Math.min(PAGE_SIZE, state.total || state.seed.length));
+    }
+    var pool = state.pool.length ? state.pool : state.seed;
+    if (!pool.length) return [];
+    var start = (page - 1) * PAGE_SIZE;
+    var count = Math.max(0, Math.min(PAGE_SIZE, state.total - start));
+    var out = [];
+    var n = pool.length;
+    var rot = (page - 1) * 13;
+    for (var i = 0; i < count; i++) {
+      out.push(pool[(start + i + rot) % n]);
+    }
+    return out;
+  }
+  function pageWindow(page, totalPages) {
+    if (totalPages <= 7) {
+      var all = [];
+      for (var i = 1; i <= totalPages; i++) all.push(i);
+      return all;
+    }
+    var set = { 1: true };
+    set[totalPages] = true;
+    for (var p = page - 2; p <= page + 2; p++) {
+      if (p >= 1 && p <= totalPages) set[p] = true;
+    }
+    var nums = Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+    var out = [];
+    for (var j = 0; j < nums.length; j++) {
+      if (j && nums[j] - nums[j - 1] > 1) out.push("...");
+      out.push(nums[j]);
+    }
+    return out;
+  }
+  function renderPager() {
+    var root = pagerRoot();
+    if (!root) return;
+    var prev = root.querySelector(".eds-pager__button-prev");
+    var next = root.querySelector(".eds-pager__button-next");
+    var ul = root.querySelector(".eds-pager__pages");
+    if (ul) {
+      var html = "";
+      pageWindow(state.page, state.totalPages).forEach(function (x) {
+        if (x === "...") {
+          html += '<li class="eds-pager__page eds-pager__dot">...</li>';
+        } else {
+          html += '<li class="eds-pager__page' + (x === state.page ? " active" : "") + '">' + x + "</li>";
+        }
+      });
+      ul.innerHTML = html;
+    }
+    function setDisabled(btn, on) {
+      if (!btn) return;
+      if (on) {
+        btn.setAttribute("disabled", "");
+        btn.classList.add("eds-button--disabled");
+      } else {
+        btn.removeAttribute("disabled");
+        btn.classList.remove("eds-button--disabled");
+      }
+    }
+    setDisabled(prev, state.page <= 1);
+    setDisabled(next, state.page >= state.totalPages);
+  }
+  function go(page) {
+    if (!state.totalPages) return;
+    page = Math.max(1, Math.min(state.totalPages, page | 0));
+    state.page = page;
+    var list = itemsForPage(page);
+    var els = cards();
+    for (var i = 0; i < els.length; i++) {
+      if (i < list.length) {
+        els[i].style.display = "";
+        fillCard(els[i], list[i]);
+      } else {
+        els[i].style.display = "none";
+      }
+    }
+    renderPager();
+    try {
+      var top = document.querySelector(".order-list-table-all, .order-list-body, .order-list-result-count");
+      if (top && top.scrollIntoView) top.scrollIntoView({ block: "start", behavior: "smooth" });
+    } catch (e) {}
+  }
+  function onClick(e) {
+    var root = pagerRoot();
+    if (!root || !root.contains(e.target)) return;
+    var prev = e.target.closest && e.target.closest(".eds-pager__button-prev");
+    if (prev) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!prev.disabled && !prev.classList.contains("eds-button--disabled")) go(state.page - 1);
+      return;
+    }
+    var next = e.target.closest && e.target.closest(".eds-pager__button-next");
+    if (next) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!next.disabled && !next.classList.contains("eds-button--disabled")) go(state.page + 1);
+      return;
+    }
+    var li = e.target.closest && e.target.closest(".eds-pager__page");
+    if (li && !li.classList.contains("eds-pager__dot")) {
+      var n = parseInt(textOf(li), 10);
+      if (n) {
+        e.preventDefault();
+        e.stopPropagation();
+        go(n);
+      }
+    }
+  }
+  function init() {
+    var els = cards();
+    if (!els.length || !pagerRoot()) return;
+    state.seed = els.map(readCard).filter(function (it) { return it && it.sn; });
+    state.pool = catalogPool();
+    if (!state.pool.length) state.pool = state.seed.slice();
+    state.total = Math.max(parseTotal(state.seed.length), state.seed.length);
+    state.totalPages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+    state.page = 1;
+    renderPager();
+    document.addEventListener("click", onClick, true);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 })();
 </script>
 

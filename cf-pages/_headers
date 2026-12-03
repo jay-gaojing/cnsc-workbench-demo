@@ -1,0 +1,6 @@
+/sale/order*
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/sale/order-catalog.js
+  Cache-Control: no-cache, no-store, must-revalidate
+

@@ -1,2 +1,4 @@
 /test-shopee5.html /datacenter/home/?cnsc_shop_id=864505556 301
 /datacenter/home.html /?cnsc_shop_id=864505556 301
+/portal/finance/wallet/cards /wallet/payment-account.html 302
+/portal/finance/wallet/cards/ /wallet/payment-account.html 302
